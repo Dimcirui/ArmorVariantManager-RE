@@ -1,0 +1,114 @@
+name: Release RE
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: '上游源码标签，例如 re-v4.4.15'
+        required: true
+        type: string
+      publish:
+        description: '校验通过后发布正式版（默认只构建）'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.source_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE_TAG: ${{ inputs.source_tag }}
+      REFF_ROOT: ${{ github.workspace }}/reff
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve the upstream tag on resident-evil
+        id: source
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_TAG" =~ ^re-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git init -q source
+          cd source
+          git remote add origin https://github.com/Monkeysama/ArmorVariantManager.git
+          git fetch --no-tags --filter=blob:none origin refs/heads/resident-evil:refs/remotes/origin/resident-evil "refs/tags/$SOURCE_TAG:refs/tags/$SOURCE_TAG"
+          sha=$(git rev-parse --verify "refs/tags/$SOURCE_TAG^{commit}")
+          git merge-base --is-ancestor "$sha" origin/resident-evil
+          git checkout --detach "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=${SOURCE_TAG#re-v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: Monkeysama/REFF
+          ref: 41e97449304b843b5bcec90cd897ab4221bb86b0
+          path: reff
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build, run tests and verify the extracted ZIP
+        working-directory: source
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.4
+          npm ci --prefix web --replace-registry-host=always --registry=https://registry.npmjs.org --no-audit --no-fund
+          npm test --prefix web
+          npm run typecheck --prefix web
+          LUA=lua5.4 python -m unittest discover -s tests -p test_release.py
+          python build_release.py --game re --tag "$SOURCE_TAG" --release-notes release/notes.md
+          python ../verify.py
+          for test in re4_entrypoint re4_targets re4_viscon re9_targets; do
+            lua5.4 "tests/$test.lua" ../checked/reframework/autorun
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-re
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-re
+          path: output
+      - name: Publish only the verified RE package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SOURCE_SHA: ${{ needs.build.outputs.sha }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_TAG" == "re-v$VERSION" && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          actual=$(gh api "repos/Monkeysama/ArmorVariantManager/commits/$SOURCE_TAG" --jq .sha)
+          [[ "$actual" == "$SOURCE_SHA" ]]
+          cd output
+          sha256sum -c SHA256SUMS
+          gh release create "v$VERSION" "ArmorVariantManager-RE-v$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "Armor Variant Manager · Resident Evil v$VERSION" \
+            --notes-file notes.md
