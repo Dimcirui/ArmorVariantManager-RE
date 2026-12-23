@@ -25,6 +25,12 @@ required = {
     *(native + f"Dissolve/Dissolve_{shape}_NoiseMap.tex.143221013"
       for shape in ("Hex", "Rect", "Square")),
 }
+games = ["RE4", "RE9"]
+if tuple(map(int, version.split("."))) >= (4, 4, 17):
+    games.append("ONIMUSHA_WOTS")
+    required.update(core + f"Games/Onimusha/{module}.lua"
+                    for module in ("Main", "Targets", "Conditions", "Morph"))
+
 with ZipFile(archive) as z:
     names = z.namelist()
     if len(set(n.lower() for n in names)) != len(names) or required.difference(names):
@@ -38,7 +44,7 @@ with ZipFile(archive) as z:
             continue
         raise ValueError(f"Unexpected file: {name}")
     manifest = json.loads(z.read(plugin + "manifest.json"))
-    if manifest["games"] != ["RE4", "RE9"] or manifest["version"] != version + "-re":
+    if manifest["games"] != games or manifest["version"] != version + "-re":
         raise ValueError("Wrong games or manifest version")
     if f'local version = "{version}-re"' not in z.read(entry).decode():
         raise ValueError("Wrong Lua version")
