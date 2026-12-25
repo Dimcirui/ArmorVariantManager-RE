@@ -24,6 +24,6 @@
 
 ## 版本与来源
 
-RE 版独立编号。每个 Release 列出上游源码标签、提交和安装包 SHA-256。插件由 [Monkeysama/ArmorVariantManager](https://github.com/Monkeysama/ArmorVariantManager) 的 `resident-evil` 分支构建，保留原项目的 [MIT 许可证](LICENSE) 和第三方声明。
+RE 版独立编号。插件由 [Monkeysama/ArmorVariantManager](https://github.com/Monkeysama/ArmorVariantManager) 的 `resident-evil` 分支构建，保留原项目的 [MIT 许可证](LICENSE) 和第三方声明。
 
 [维护者发布流程](RELEASING.md)

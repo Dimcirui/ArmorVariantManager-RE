@@ -8,7 +8,6 @@ from zipfile import ZipFile
 
 version = os.environ["VERSION"]
 tag = os.environ["SOURCE_TAG"]
-sha = os.environ["SOURCE_SHA"]
 if not re.fullmatch(r"\d+\.\d+\.\d+", version) or tag != f"re-v{version}":
     raise ValueError("Invalid release version")
 archive = Path(f"release/ArmorVariantManager-RE-v{version}.zip")
@@ -63,14 +62,5 @@ output = Path("../output")
 output.mkdir()
 shutil.copyfile(archive, output / archive.name)
 (output / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-repo = "https://github.com/Monkeysama/ArmorVariantManager"
-notes = Path("release/notes.md").read_text(encoding="utf-8").strip()
-notes += f'''
-
-请下载 **{archive.name}**，解压到游戏根目录。需要 REFramework。GitHub 自动生成的 Source code 包仅包含发布流程和文档。
-
-- 上游源码 [标签 {tag}]({repo}/tree/{tag}) · [提交 {sha[:12]}]({repo}/commit/{sha})
-- SHA-256 {digest}
-'''
-(output / "notes.md").write_text(notes, encoding="utf-8")
+shutil.copyfile("release/notes.md", output / "notes.md")
 print(f"Verified {len(names)} files: {digest}")
