@@ -26,10 +26,16 @@ required = {
       for shape in ("Hex", "Rect", "Square")),
 }
 games = ["RE4", "RE9"]
-if tuple(map(int, version.split("."))) >= (4, 4, 17):
+version_tuple = tuple(map(int, version.split(".")))
+if version_tuple >= (4, 4, 17):
     games.append("ONIMUSHA_WOTS")
     required.update(core + f"Games/Onimusha/{module}.lua"
                     for module in ("Main", "Targets", "Conditions", "Morph"))
+if version_tuple >= (4, 4, 18):
+    required.add("reframework/plugins/ArmorVariantManager_Native.dll")
+    required.update(core + f"Games/Onimusha/{module}.lua"
+                    for module in ("CameraGuard", "Direct", "EventScene", "LooseIndex",
+                                   "Migration", "Native"))
 
 with ZipFile(archive) as z:
     names = z.namelist()
