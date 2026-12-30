@@ -35,6 +35,9 @@ if version_tuple >= (4, 4, 18):
     required.update(core + f"Games/Onimusha/{module}.lua"
                     for module in ("CameraGuard", "Direct", "EventScene", "LooseIndex",
                                    "Migration", "Native"))
+if version_tuple >= (4, 4, 19):
+    required.update(native + f"Dissolve/Dissolve_{shape}_NoiseMap.tex.143221013"
+                    for shape in ("Circle", "Cloud", "Diamond", "Dots", "Shards", "Star", "Triangle"))
 
 with ZipFile(archive) as z:
     names = z.namelist()
